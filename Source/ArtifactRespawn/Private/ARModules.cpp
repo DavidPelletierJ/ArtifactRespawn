@@ -6,6 +6,7 @@
 #include "Configuration/Properties/ConfigPropertyInteger.h"
 #include "Configuration/Properties/ConfigPropertyBool.h"
 #include "Configuration/Properties/WidgetExtension/CP_Integer.h"
+#include "Configuration/Properties/WidgetExtension/CP_Section.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 
@@ -102,6 +103,13 @@ void UARGameInstanceModule::BuildConfiguration()
 
 	UConfigPropertySection* Root = NewObject<UConfigPropertySection>(Config,
 		SectionClass ? SectionClass : UConfigPropertySection::StaticClass(), TEXT("RootSection"));
+	// SML's classes default to one wide row that can only be edited from the main menu. We want a list that also works
+	// from the pause menu (the settings are read again on every check).
+	Root->bRequiresWorldReload = false;
+	if (UCP_Section* Section = Cast<UCP_Section>(Root))
+	{
+		Section->WidgetType = ECP_SectionWidgetType::CPS_Vertical;
+	}
 
 	UConfigPropertyInteger* Minutes = NewObject<UConfigPropertyInteger>(Root,
 		IntegerClass ? IntegerClass : UConfigPropertyInteger::StaticClass(), RespawnTimeKey);
@@ -109,6 +117,7 @@ void UARGameInstanceModule::BuildConfiguration()
 	Minutes->Tooltip = LOCTEXT("RespawnTimeTooltip",
 		"Minutes of play time before a collected Somersloop or Mercer Sphere comes back where it was.\n"
 		"Changes apply right away, also to ones that are already waiting to come back.");
+	Minutes->bRequiresWorldReload = false;
 	Minutes->DefaultValue = DefaultRespawnMinutes;
 	Minutes->Value = DefaultRespawnMinutes;
 	if (UCP_Integer* Slider = Cast<UCP_Integer>(Minutes))
@@ -125,6 +134,7 @@ void UARGameInstanceModule::BuildConfiguration()
 			BoolClass ? BoolClass : UConfigPropertyBool::StaticClass(), Key);
 		Checkbox->DisplayName = Name;
 		Checkbox->Tooltip = Tooltip;
+		Checkbox->bRequiresWorldReload = false;
 		Checkbox->DefaultValue = true;
 		Checkbox->Value = true;
 		Root->SectionProperties.Add(Key, Checkbox);

@@ -14,6 +14,8 @@ Artifacts in areas you aren't near come back when you get close to them. Once th
 
 ## Settings (Mods menu)
 
+Open **Mods** in the main menu or the pause menu and pick **Somersloop & Mercer Sphere Respawn**.
+
 | Setting | Range | Default | What it does |
 |---|---|---|---|
 | **Respawn time (minutes)** | 1 – 600 | 60 | Minutes of play time before a collected Somersloop or Mercer Sphere comes back. |

@@ -4,6 +4,8 @@ A Satisfactory mod by Swift. Somersloops and Mercer Spheres you collect come bac
 
 ## Settings (Mods menu)
 
+Open **Mods** in the main menu or the pause menu and pick **Somersloop & Mercer Sphere Respawn**.
+
 - **Respawn time (minutes)**: slider, 1–600, default 60. Counted in play time. Changes apply right away, also to artifacts already waiting.
 - **Respawn Somersloops**: checkbox, default on.
 - **Respawn Mercer Spheres**: checkbox, default on.

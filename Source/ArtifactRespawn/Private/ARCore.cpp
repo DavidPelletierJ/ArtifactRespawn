@@ -39,8 +39,8 @@ namespace
 
 	/**
 	 * Puts every part of a returned artifact back the way the map defines it. The Mercer Sphere's pickup animation
-	 * changes its model on the machine that sees it collected and only the host's refill undoes that, so a player who
-	 * joined could pick up a sphere they couldn't see. Logs each change, so a new kind of leftover is easy to spot.
+	 * shrinks its model to nothing and hides part of it, and the game never undoes that because it normally deletes a
+	 * collected artifact. Logs each change, so a new kind of leftover is easy to spot.
 	 */
 	void RestoreDefaultLook(AFGItemPickup* Pickup)
 	{
@@ -212,10 +212,7 @@ void FARCore::SetCollectedLook(AFGItemPickup* Pickup, bool bCollected)
 		// The pickup animation hides the artifact itself, and only the artifact's own redraw shows it again. The host
 		// redraws it when it puts the items back, but a player who joined only hears that it's back, so redraw it here.
 		Pickup->UpdateVisuals();
-		if (!Pickup->HasAuthority())
-		{
-			RestoreDefaultLook(Pickup);
-		}
+		RestoreDefaultLook(Pickup); // undoes the pickup animation, which ran wherever the artifact was seen collected
 	}
 	TInlineComponentArray<UActorComponent*> Components(Pickup);
 	for (UActorComponent* Component : Components)

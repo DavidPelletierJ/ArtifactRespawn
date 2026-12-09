@@ -40,7 +40,7 @@ Open **Mods** in the main menu or the pause menu and pick **Somersloop & Mercer 
 
 ## Changelog
 
-- **1.1.0:** Multiplayer and Windows dedicated servers. Players who join now see artifacts disappear and come back. Before, a returned Mercer Sphere could stay invisible for them, with only its hum to be heard.
+- **1.1.0:** Multiplayer and Windows dedicated servers. Players who join now see artifacts disappear and come back. Also fixed: a returned Mercer Sphere could stay invisible, with only its hum to be heard, in single player too.
 - **1.0.1:** The settings can now be changed from the pause menu too, not only from the main menu, and they are a list instead of one wide row.
 - **1.0.0:** First release.
 

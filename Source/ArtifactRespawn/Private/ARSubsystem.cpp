@@ -72,6 +72,8 @@ void AARSubsystem::RunPass()
 		{
 			if (FARCore::GetKind(*It) != EARKind::None)
 			{
+				// Collecting must never remove it on this machine either, or it couldn't come back here.
+				FARCore::KeepOnPickup(*It);
 				FARCore::SetCollectedLook(*It, It->IsPickedUp());
 			}
 		}

@@ -9,6 +9,8 @@
 #include "FGCharacterPlayer.h"
 #include "Resources/FGItemDescriptor.h"
 #include "Particles/ParticleSystemComponent.h"
+#include "Components/PrimitiveComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Subsystem/SubsystemActorManager.h"
 #include "Engine/Level.h"
 #include "Engine/World.h"
@@ -33,6 +35,62 @@ namespace
 		static const FName MercerSphere(TEXT("Desc_WAT2_C"));
 		const FName Name = ItemClass->GetFName();
 		return Name == Somersloop ? EARKind::Somersloop : Name == MercerSphere ? EARKind::MercerSphere : EARKind::None;
+	}
+
+	/**
+	 * Puts every part of a returned artifact back the way the map defines it. The Mercer Sphere's pickup animation
+	 * changes its model on the machine that sees it collected and only the host's refill undoes that, so a player who
+	 * joined could pick up a sphere they couldn't see. Logs each change, so a new kind of leftover is easy to spot.
+	 */
+	void RestoreDefaultLook(AFGItemPickup* Pickup)
+	{
+		TInlineComponentArray<USceneComponent*> Components(Pickup);
+		for (USceneComponent* Component : Components)
+		{
+			const USceneComponent* Template = Component ? Cast<USceneComponent>(Component->GetArchetype()) : nullptr;
+			if (!Template || Template->GetClass() != Component->GetClass())
+			{
+				continue;
+			}
+			TArray<FString> Changes;
+			if (Component->IsVisible() != Template->IsVisible())
+			{
+				Changes.Add(FString::Printf(TEXT("visible %d"), Component->IsVisible()));
+				Component->SetVisibility(Template->IsVisible());
+			}
+			if (Component->bHiddenInGame != Template->bHiddenInGame)
+			{
+				Changes.Add(FString::Printf(TEXT("hidden in game %d"), Component->bHiddenInGame));
+				Component->SetHiddenInGame(Template->bHiddenInGame);
+			}
+			if (Component != Pickup->GetRootComponent()
+				&& !Component->GetRelativeTransform().Equals(Template->GetRelativeTransform(), 0.01))
+			{
+				Changes.Add(FString::Printf(TEXT("moved to %s"), *Component->GetRelativeTransform().ToString()));
+				Component->SetRelativeTransform(Template->GetRelativeTransform());
+			}
+			UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Component);
+			const UPrimitiveComponent* PrimitiveTemplate = Cast<UPrimitiveComponent>(Template);
+			if (Primitive && PrimitiveTemplate)
+			{
+				for (int32 Index = 0; Index < Primitive->GetNumMaterials(); ++Index)
+				{
+					UMaterialInterface* Material = Primitive->GetMaterial(Index);
+					UMaterialInterface* Default = PrimitiveTemplate->GetMaterial(Index);
+					if (Material != Default && Material && Material->IsA<UMaterialInstanceDynamic>())
+					{
+						// Fade or dissolve effects run on a material copy: go back to the plain material.
+						Changes.Add(FString::Printf(TEXT("material %d was %s"), Index, *Material->GetName()));
+						Primitive->SetMaterial(Index, Default);
+					}
+				}
+			}
+			if (Changes.Num() > 0)
+			{
+				UE_LOG(LogArtifactRespawn, Log, TEXT("Restored %s on %s (%s): %s"), *Component->GetName(), *Pickup->GetName(),
+					*Component->GetClass()->GetName(), *FString::Join(Changes, TEXT(", ")));
+			}
+		}
 	}
 
 	EARKind KindFromPickupClass(const UClass* PickupClass)
@@ -149,6 +207,16 @@ void FARCore::SetCollectedLook(AFGItemPickup* Pickup, bool bCollected)
 	}
 	Pickup->SetActorHiddenInGame(bCollected);
 	Pickup->SetActorEnableCollision(!bCollected);
+	if (!bCollected)
+	{
+		// The pickup animation hides the artifact itself, and only the artifact's own redraw shows it again. The host
+		// redraws it when it puts the items back, but a player who joined only hears that it's back, so redraw it here.
+		Pickup->UpdateVisuals();
+		if (!Pickup->HasAuthority())
+		{
+			RestoreDefaultLook(Pickup);
+		}
+	}
 	TInlineComponentArray<UActorComponent*> Components(Pickup);
 	for (UActorComponent* Component : Components)
 	{
@@ -300,6 +368,13 @@ void FARCore::InstallHooks()
 		if (!IsValid(Self) || GetKind(Self) == EARKind::None || !Self->IsPickedUp())
 		{
 			return;
+		}
+		if (Self->HasAuthority())
+		{
+			// The game normally deletes a collected artifact, so it never tells players it's empty. We keep it, so
+			// wake it up on the network: players who joined must hear it was collected, or they never see it come back.
+			Self->FlushNetDormancy();
+			Self->ForceNetUpdate();
 		}
 		SetCollectedLook(Self, true);
 		UWorld* World = Self->GetWorld();
